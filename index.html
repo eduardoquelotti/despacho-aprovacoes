@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6b4f">
+<meta name="robots" content="noindex,nofollow">
+<title>Despacho – Aprovações</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1b2430;--mut:#6b7686;--line:#e2e6ec;--acc:#0f6b4f;--accbg:#e3f3ec;--err:#b42318;--errbg:#fdecea}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+button{font:inherit;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;cursor:pointer;color:var(--ink)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:disabled{opacity:.6}
+input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.hidden{display:none!important}
+/* login */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+#login form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;width:100%;max-width:360px;display:grid;gap:12px}
+#login h1{font-size:19px;margin:0 0 4px}
+#login p{margin:0;color:var(--mut);font-size:13px}
+.msg{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--errbg);color:var(--err)}
+/* app */
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px 0;padding-top:max(10px,env(safe-area-inset-top))}
+.top{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.top h1{font-size:17px;margin:0}
+.who{font-size:12px;color:var(--mut)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts button{padding:7px 11px;font-size:13px}
+.tabs{display:flex;gap:2px;overflow-x:auto;margin-top:8px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border:none;border-bottom:3px solid transparent;border-radius:0;padding:9px 10px;white-space:nowrap;color:var(--mut);background:none;font-size:14px}
+.tab.on{color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+.tab small{margin-left:4px;background:var(--bg);border-radius:10px;padding:1px 6px;font-size:11px}
+main{padding:12px 16px 80px;max-width:1300px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--mut)}
+.tools{display:flex;gap:8px;margin-bottom:10px}
+.tools input{flex:1;min-width:0}
+.list{display:grid;gap:8px}
+.row{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.row.ok{background:var(--accbg);border-color:#b9e0cf}
+.row input{flex:none;width:26px;height:26px;margin:2px 0 0;accent-color:var(--acc);pointer-events:none}
+.row .c{flex:1;min-width:0}
+.obj{font-weight:600;margin-bottom:4px}
+.meta{font-size:13px;color:var(--mut);display:grid;gap:1px}
+.meta b{color:var(--ink);font-weight:500}
+.val{font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
+.by{font-size:12px;color:var(--acc);margin-top:4px}
+.empty{padding:30px;text-align:center;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1b2430;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:20;max-width:90vw}
+.net{font-size:12px;padding:2px 8px;border-radius:6px;background:#fff3dc;color:#9a5b00}
+@media (min-width:900px){
+  .row{align-items:center}
+  .row .c{display:grid;grid-template-columns:2.2fr 1.1fr 1.4fr 1fr;gap:12px;align-items:center}
+  .obj{margin:0}
+  .val{margin:0;text-align:right}
+  .by{grid-column:1/-1;margin:0}
+}
+</style>
+</head>
+<body>
+
+<div id="boot" class="empty">Carregando…</div>
+
+<section id="login" class="hidden">
+  <form id="loginForm">
+    <h1>Despacho – Aprovações</h1>
+    <p>Entre com o e-mail e a senha que você recebeu.</p>
+    <input id="email" type="email" autocomplete="username" placeholder="E-mail" required>
+    <input id="pass" type="password" autocomplete="current-password" placeholder="Senha" required>
+    <div id="loginMsg" class="msg hidden"></div>
+    <button class="primary" type="submit" id="loginBtn">Entrar</button>
+  </form>
+</section>
+
+<section id="app" class="hidden">
+  <header>
+    <div class="top">
+      <div><h1>Despacho – Aprovações</h1><div class="who" id="who"></div></div>
+      <div class="acts">
+        <span id="net" class="net hidden">Sem conexão – salvando no aparelho</span>
+        <button id="btnImport" class="hidden">Importar planilha</button>
+        <button id="btnCsv">Exportar CSV</button>
+        <button id="btnOut">Sair</button>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+  </header>
+  <main>
+    <div class="kpis" id="kpis"></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Buscar município, objeto, origem…">
+      <select id="f"><option value="all">Todas</option><option value="ok">Aprovadas</option><option value="no">Pendentes</option></select>
+    </div>
+    <div id="list" class="list"></div>
+  </main>
+  <input id="file" type="file" accept=".xlsx,.xlsm,.xls" class="hidden">
+</section>
+
+<script type="module">
+import { firebaseConfig, ADMIN_EMAILS } from './config.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, collection, onSnapshot, doc, updateDoc, writeBatch, serverTimestamp, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const GUIAS = ['BRUMADINHO','GOVERNADOR','DEPUTADOS + SEGOV','DEPUTADOS - PEDIDOS','BDMG','SES'];
+
+const fb = initializeApp(firebaseConfig);
+const auth = getAuth(fb);
+await setPersistence(auth, browserLocalPersistence).catch(()=>{});
+const db = initializeFirestore(fb, { localCache: persistentLocalCache() });
+
+const $ = id => document.getElementById(id);
+const brl = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const fmt = v => v==null ? '—' : brl.format(v);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toast = (t,ms=2600) => { const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),ms); };
+
+let rows = [], cur = 0, unsub = null, user = null;
+const isAdmin = () => user && ADMIN_EMAILS.map(e=>e.toLowerCase()).includes((user.email||'').toLowerCase());
+
+/* ---------- auth ---------- */
+onAuthStateChanged(auth, u => {
+  user = u; $('boot').classList.add('hidden');
+  if (!u) { if (unsub) { unsub(); unsub=null; } rows=[]; $('app').classList.add('hidden'); $('login').classList.remove('hidden'); return; }
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('who').textContent = u.email;
+  $('btnImport').classList.toggle('hidden', !isAdmin());
+  listen();
+});
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); const m=$('loginMsg'); m.classList.add('hidden'); $('loginBtn').disabled=true;
+  try { await signInWithEmailAndPassword(auth, $('email').value.trim(), $('pass').value); }
+  catch(err){ m.textContent = /invalid|wrong|not-found|credential/.test(err.code||'') ? 'E-mail ou senha incorretos.' : (err.code==='auth/too-many-requests' ? 'Muitas tentativas. Aguarde alguns minutos.' : 'Não foi possível entrar ('+(err.code||err.message)+').'); m.classList.remove('hidden'); }
+  finally { $('loginBtn').disabled=false; }
+});
+$('btnOut').addEventListener('click', () => signOut(auth));
+
+/* ---------- dados em tempo real ---------- */
+function listen(){
+  if (unsub) unsub();
+  unsub = onSnapshot(collection(db,'linhas'), { includeMetadataChanges:true }, snap => {
+    rows = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+    rows.sort((a,b)=> GUIAS.indexOf(a.guia)-GUIAS.indexOf(b.guia) || a.ordem-b.ordem);
+    $('net').classList.toggle('hidden', !snap.metadata.fromCache || navigator.onLine);
+    render();
+  }, err => { toast('Erro ao carregar: '+err.code, 5000); });
+}
+window.addEventListener('online', ()=>$('net').classList.add('hidden'));
+window.addEventListener('offline', ()=>$('net').classList.remove('hidden'));
+
+/* ---------- render ---------- */
+const byGuia = g => rows.filter(r=>r.guia===g);
+const sum = (arr, ok) => arr.reduce((a,r)=>{ if(!ok || r.aprovado){a.n++; a.v+=r.v||0;} return a; }, {n:0,v:0});
+function render(){
+  if (!rows.length) {
+    $('tabs').innerHTML=''; $('kpis').innerHTML='';
+    $('list').innerHTML = '<div class="empty">'+(isAdmin() ? 'Nenhum dado ainda. Use <b>Importar planilha</b> para carregar o Excel.' : 'Nenhum dado disponível ainda.')+'</div>';
+    return;
+  }
+  $('tabs').innerHTML = GUIAS.map((g,i)=>{ const a=byGuia(g); return `<button class="tab${i===cur?' on':''}" data-i="${i}">${esc(g)}<small>${sum(a,true).n}/${a.length}</small></button>`; }).join('');
+  const a=byGuia(GUIAS[cur]), ok=sum(a,true), tot=sum(a,false), all=sum(rows,true);
+  $('kpis').innerHTML =
+    `<div class="kpi"><span>Aprovadas na guia</span><b>${ok.n} de ${a.length}</b></div>`+
+    `<div class="kpi"><span>Valor aprovado (guia)</span><b>${fmt(ok.v)}</b></div>`+
+    `<div class="kpi"><span>Valor total (guia)</span><b>${fmt(tot.v)}</b></div>`+
+    `<div class="kpi"><span>Aprovado – todas as guias</span><b>${fmt(all.v)}</b><span>${all.n} linhas</span></div>`;
+  list();
+}
+function list(){
+  const q=$('q').value.trim().toLowerCase(), f=$('f').value;
+  const a=byGuia(GUIAS[cur]).filter(r=>{
+    if (f==='ok' && !r.aprovado) return false; if (f==='no' && r.aprovado) return false;
+    return !q || [r.i,r.o,r.m,r.b,r.ob].join(' ').toLowerCase().includes(q);
+  });
+  if (!a.length) { $('list').innerHTML='<div class="empty">Nenhuma linha encontrada.</div>'; return; }
+  $('list').innerHTML = a.map(r=>{
+    const when = r.aprovadoEm?.toDate ? r.aprovadoEm.toDate().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}) : '';
+    return `<div class="row${r.aprovado?' ok':''}" data-id="${esc(r.id)}" role="checkbox" aria-checked="${!!r.aprovado}" tabindex="0">
+      <input type="checkbox" tabindex="-1" ${r.aprovado?'checked':''}>
+      <div class="c">
+        <div class="obj">${esc(r.ob)}</div>
+        <div class="meta"><div>${esc(r.m)} · <b>${esc(r.b)}</b></div><div>${esc(r.o)}</div></div>
+        <div class="meta">${esc(r.i)}</div>
+        <div class="val">${fmt(r.v)}</div>
+        ${r.aprovado ? `<div class="by">✓ Aprovado${r.aprovadoPor?' por '+esc(r.aprovadoPor):''}${when?' em '+when:''}</div>`:''}
+      </div></div>`;
+  }).join('');
+}
+$('tabs').addEventListener('click', e=>{ const b=e.target.closest('.tab'); if(!b) return; cur=+b.dataset.i; render(); window.scrollTo(0,0); });
+$('q').addEventListener('input', list);
+$('f').addEventListener('change', list);
+
+async function toggle(id){
+  const r = rows.find(x=>x.id===id); if(!r) return;
+  const novo = !r.aprovado;
+  try {
+    await updateDoc(doc(db,'linhas',id), novo
+      ? { aprovado:true, aprovadoPor:user.email, aprovadoEm:serverTimestamp() }
+      : { aprovado:false, aprovadoPor:deleteField(), aprovadoEm:deleteField() });
+  } catch(err){ toast('Não foi possível salvar: '+(err.code||err.message), 5000); }
+}
+$('list').addEventListener('click', e=>{ const r=e.target.closest('.row'); if(r) toggle(r.dataset.id); });
+$('list').addEventListener('keydown', e=>{ if((e.key===' '||e.key==='Enter') && e.target.classList.contains('row')){ e.preventDefault(); toggle(e.target.dataset.id); } });
+
+/* ---------- export ---------- */
+$('btnCsv').addEventListener('click', ()=>{
+  const L=[['Guia','Aprovado','Aprovado por','Aprovado em','Instrumento','Origem','Município','Beneficiário','Objeto','Valor']];
+  rows.forEach(r=>L.push([r.guia, r.aprovado?'SIM':'NÃO', r.aprovadoPor||'', r.aprovadoEm?.toDate? r.aprovadoEm.toDate().toLocaleString('pt-BR'):'', r.i,r.o,r.m,r.b,r.ob, r.v==null?'':String(r.v).replace('.',',')]));
+  const csv='﻿'+L.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='Despacho_Aprovacoes_'+new Date().toISOString().slice(0,10)+'.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),500);
+});
+
+/* ---------- import (admin) ---------- */
+function loadXLSX(){ return window.XLSX ? Promise.resolve(window.XLSX) : new Promise((ok,ko)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload=()=>ok(window.XLSX); s.onerror=ko; document.head.appendChild(s); }); }
+const clean = v => v==null ? '' : String(v).replace(/ /g,' ').replace(/\s+/g,' ').trim();
+const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toUpperCase();
+function hash(s){ let h=2166136261; for (const ch of s){ h^=ch.codePointAt(0); h=Math.imul(h,16777619); } return (h>>>0).toString(36); }
+function parseWorkbook(XLSX, wb){
+  const out=[], faltando=[];
+  for (const g of GUIAS){
+    const ws = wb.Sheets[g]; if(!ws){ faltando.push(g); continue; }
+    const aoa = XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+    const seen={};
+    aoa.slice(1).forEach((r,idx)=>{
+      const f = r.slice(0,5).map(clean);
+      if (!f.some(Boolean)) return;              // linha de total / vazia
+      const base = slug(g)+'_'+hash(f.join('|'));
+      seen[base]=(seen[base]||0)+1;
+      const id = seen[base]>1 ? base+'_'+seen[base] : base;
+      out.push({ id, guia:g, ordem:idx+2, i:f[0], o:f[1], m:f[2], b:f[3], ob:f[4], v: typeof r[5]==='number' ? r[5] : null });
+    });
+  }
+  return { linhas:out, faltando };
+}
+$('btnImport').addEventListener('click', ()=>$('file').click());
+$('file').addEventListener('change', async e=>{
+  const file=e.target.files[0]; e.target.value=''; if(!file) return;
+  try{
+    const XLSX = await loadXLSX();
+    const wb = XLSX.read(await file.arrayBuffer(), {type:'array'});
+    const { linhas, faltando } = parseWorkbook(XLSX, wb);
+    if (faltando.length===GUIAS.length) { toast('Nenhuma das guias esperadas foi encontrada no arquivo.',5000); return; }
+    const novos = new Set(linhas.map(l=>l.id)), atuais = new Set(rows.map(r=>r.id));
+    const add = linhas.filter(l=>!atuais.has(l.id)).length;
+    const rem = rows.filter(r=>!novos.has(r.id));
+    const remAprov = rem.filter(r=>r.aprovado).length;
+    let txt = `Importar ${linhas.length} linhas?\n\n• ${add} novas\n• ${linhas.length-add} já existentes (aprovações mantidas)\n• ${rem.length} que não estão mais na planilha serão removidas`;
+    if (remAprov) txt += ` — ${remAprov} delas estavam aprovadas`;
+    if (faltando.length) txt += `\n\nGuias não encontradas no arquivo: ${faltando.join(', ')}`;
+    if (!confirm(txt)) return;
+    const ops = [...linhas.map(l=>['set',l]), ...rem.map(r=>['del',r])];
+    for (let k=0;k<ops.length;k+=400){
+      const b = writeBatch(db);
+      ops.slice(k,k+400).forEach(([t,l])=>{
+        const ref = doc(db,'linhas',l.id);
+        if (t==='del') b.delete(ref);
+        else { const {id,...data}=l; b.set(ref, data, {merge:true}); }
+      });
+      await b.commit();
+    }
+    toast('Importação concluída: '+linhas.length+' linhas.');
+  } catch(err){ console.error(err); toast('Falha na importação: '+(err.code||err.message),6000); }
+});
+</script>
+</body>
+</html>
