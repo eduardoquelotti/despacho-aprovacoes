@@ -53,6 +53,32 @@ main{padding:12px 16px 80px;max-width:1300px;margin:0 auto}
 .empty{padding:30px;text-align:center;color:var(--mut)}
 .toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1b2430;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:20;max-width:90vw}
 .net{font-size:12px;padding:2px 8px;border-radius:6px;background:#fff3dc;color:#9a5b00}
+/* priorização */
+.tab.prio{color:#5b3fa0}
+.tab.prio.on{border-bottom-color:#5b3fa0;color:#3d2a70}
+.row.pr{align-items:flex-start}
+.badge{flex:none;width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;background:var(--bg);color:var(--mut);border:1px dashed #c5ccd6;font-variant-numeric:tabular-nums}
+.row.has .badge{background:#5b3fa0;color:#fff;border:none}
+.row.has{border-color:#d6ccef}
+.hint{font-size:13px;color:var(--mut);margin:0 0 10px}
+dialog{border:none;border-radius:16px;padding:0;width:min(560px,100%);max-height:92vh;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(20,26,36,.45)}
+@media (max-width:600px){dialog{margin:auto 0 0;width:100%;max-width:100%;border-radius:16px 16px 0 0}}
+.dlg{display:flex;flex-direction:column;max-height:92vh}
+.dlg-h{padding:16px 16px 8px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.dlg-h h2{font-size:16px;margin:0}
+.dlg-x{border:none;background:none;font-size:22px;padding:0 4px;line-height:1;color:var(--mut)}
+.dlg-b{padding:0 16px;overflow:auto}
+.dlg-b dl{margin:0;display:grid;gap:8px}
+.dlg-b dt{font-size:12px;color:var(--mut)}
+.dlg-b dd{margin:0;font-weight:500}
+.dlg-f{padding:12px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:grid;gap:10px;margin-top:12px}
+.dlg-f label{font-size:13px;font-weight:600}
+.prow{display:flex;gap:8px;align-items:center}
+.prow select{flex:1}
+.prow button{padding:9px 12px}
+.dlg-btns{display:flex;gap:8px;justify-content:space-between}
+.dlg-btns .primary{flex:1;background:#5b3fa0;border-color:#5b3fa0}
 @media (min-width:900px){
   .row{align-items:center}
   .row .c{display:grid;grid-template-columns:2.2fr 1.1fr 1.4fr 1fr;gap:12px;align-items:center}
@@ -101,6 +127,25 @@ main{padding:12px 16px 80px;max-width:1300px;margin:0 auto}
   <input id="file" type="file" accept=".xlsx,.xlsm,.xls" class="hidden">
 </section>
 
+<dialog id="dlg">
+  <form method="dialog" class="dlg" id="dlgForm">
+    <div class="dlg-h"><h2 id="dlgTitle"></h2><button class="dlg-x" value="cancel" aria-label="Fechar">×</button></div>
+    <div class="dlg-b"><dl id="dlgFields"></dl></div>
+    <div class="dlg-f">
+      <label for="dlgPrio">Ordem de prioridade (1 = mais prioritário)</label>
+      <div class="prow">
+        <button type="button" id="dlgUp" aria-label="Subir">▲</button>
+        <select id="dlgPrio"></select>
+        <button type="button" id="dlgDown" aria-label="Descer">▼</button>
+      </div>
+      <div class="dlg-btns">
+        <button type="button" id="dlgClear">Remover prioridade</button>
+        <button type="button" class="primary" id="dlgSave">Salvar</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
 <script type="module">
 import { firebaseConfig, ADMIN_EMAILS } from './config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
@@ -121,12 +166,15 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const toast = (t,ms=2600) => { const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),ms); };
 
 let rows = [], cur = 0, unsub = null, user = null;
+let prio = [], unsubP = null;
+const PRIO = GUIAS.length;            // índice da aba "PRIORIZAÇÃO" (sempre a última)
+const PRIO_NOME = 'PRIORIZAÇÃO';
 const isAdmin = () => user && ADMIN_EMAILS.map(e=>e.toLowerCase()).includes((user.email||'').toLowerCase());
 
 /* ---------- auth ---------- */
 onAuthStateChanged(auth, u => {
   user = u; $('boot').classList.add('hidden');
-  if (!u) { if (unsub) { unsub(); unsub=null; } rows=[]; $('app').classList.add('hidden'); $('login').classList.remove('hidden'); return; }
+  if (!u) { if (unsub) { unsub(); unsub=null; } if (unsubP) { unsubP(); unsubP=null; } rows=[]; prio=[]; $('app').classList.add('hidden'); $('login').classList.remove('hidden'); return; }
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   $('who').textContent = u.email;
   $('btnImport').classList.toggle('hidden', !isAdmin());
@@ -149,6 +197,12 @@ function listen(){
     $('net').classList.toggle('hidden', !snap.metadata.fromCache || navigator.onLine);
     render();
   }, err => { toast('Erro ao carregar: '+err.code, 5000); });
+  if (unsubP) unsubP();
+  unsubP = onSnapshot(collection(db,'priorizacao'), snap => {
+    prio = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+    render();
+    if ($('dlg').open) refreshDialog();
+  }, err => { toast('Erro ao carregar priorização: '+err.code, 5000); });
 }
 window.addEventListener('online', ()=>$('net').classList.add('hidden'));
 window.addEventListener('offline', ()=>$('net').classList.remove('hidden'));
@@ -157,12 +211,15 @@ window.addEventListener('offline', ()=>$('net').classList.remove('hidden'));
 const byGuia = g => rows.filter(r=>r.guia===g);
 const sum = (arr, ok) => arr.reduce((a,r)=>{ if(!ok || r.aprovado){a.n++; a.v+=r.v||0;} return a; }, {n:0,v:0});
 function render(){
-  if (!rows.length) {
+  if (!rows.length && !prio.length) {
     $('tabs').innerHTML=''; $('kpis').innerHTML='';
     $('list').innerHTML = '<div class="empty">'+(isAdmin() ? 'Nenhum dado ainda. Use <b>Importar planilha</b> para carregar o Excel.' : 'Nenhum dado disponível ainda.')+'</div>';
     return;
   }
-  $('tabs').innerHTML = GUIAS.map((g,i)=>{ const a=byGuia(g); return `<button class="tab${i===cur?' on':''}" data-i="${i}">${esc(g)}<small>${sum(a,true).n}/${a.length}</small></button>`; }).join('');
+  $('tabs').innerHTML = GUIAS.map((g,i)=>{ const a=byGuia(g); return `<button class="tab${i===cur?' on':''}" data-i="${i}">${esc(g)}<small>${sum(a,true).n}/${a.length}</small></button>`; }).join('')
+    + `<button class="tab prio${cur===PRIO?' on':''}" data-i="${PRIO}">${PRIO_NOME}<small>${ranked().length}/${prio.length}</small></button>`;
+  setFilterLabels();
+  if (cur===PRIO) { renderPrio(); return; }
   const a=byGuia(GUIAS[cur]), ok=sum(a,true), tot=sum(a,false), all=sum(rows,true);
   $('kpis').innerHTML =
     `<div class="kpi"><span>Aprovadas na guia</span><b>${ok.n} de ${a.length}</b></div>`+
@@ -172,6 +229,7 @@ function render(){
   list();
 }
 function list(){
+  if (cur===PRIO) { listPrio(); return; }
   const q=$('q').value.trim().toLowerCase(), f=$('f').value;
   const a=byGuia(GUIAS[cur]).filter(r=>{
     if (f==='ok' && !r.aprovado) return false; if (f==='no' && r.aprovado) return false;
@@ -204,11 +262,96 @@ async function toggle(id){
       : { aprovado:false, aprovadoPor:deleteField(), aprovadoEm:deleteField() });
   } catch(err){ toast('Não foi possível salvar: '+(err.code||err.message), 5000); }
 }
-$('list').addEventListener('click', e=>{ const r=e.target.closest('.row'); if(r) toggle(r.dataset.id); });
-$('list').addEventListener('keydown', e=>{ if((e.key===' '||e.key==='Enter') && e.target.classList.contains('row')){ e.preventDefault(); toggle(e.target.dataset.id); } });
+$('list').addEventListener('click', e=>{ const r=e.target.closest('.row'); if(!r) return; cur===PRIO ? openDialog(r.dataset.id) : toggle(r.dataset.id); });
+$('list').addEventListener('keydown', e=>{ if((e.key===' '||e.key==='Enter') && e.target.classList.contains('row')){ e.preventDefault(); cur===PRIO ? openDialog(e.target.dataset.id) : toggle(e.target.dataset.id); } });
+
+/* ---------- priorização ---------- */
+const fmtP = (v, txt) => v==null ? (txt || '—') : brl.format(v);
+const ranked = () => prio.filter(p=>p.prioridade>0).sort((a,b)=>a.prioridade-b.prioridade || a.ordem-b.ordem);
+const prioOrdered = () => [...ranked(), ...prio.filter(p=>!(p.prioridade>0)).sort((a,b)=>a.ordem-b.ordem)];
+function setFilterLabels(){
+  const o=$('f').options, p=cur===PRIO;
+  o[1].text = p ? 'Priorizados' : 'Aprovadas';
+  o[2].text = p ? 'Sem prioridade' : 'Pendentes';
+  $('q').placeholder = p ? 'Buscar objeto, beneficiário, origem, nº…' : 'Buscar município, objeto, origem…';
+}
+function renderPrio(){
+  const r=ranked(), sP=a=>a.reduce((s,x)=>s+(x.vp||0),0), sO=a=>a.reduce((s,x)=>s+(x.vo||0),0);
+  $('kpis').innerHTML =
+    `<div class="kpi"><span>Itens priorizados</span><b>${r.length} de ${prio.length}</b></div>`+
+    `<div class="kpi"><span>Valor do pleito – priorizados</span><b>${fmt(sP(r))}</b></div>`+
+    `<div class="kpi"><span>Valor do pleito – total</span><b>${fmt(sP(prio))}</b></div>`+
+    `<div class="kpi"><span>Valor orçamentário 2026 – total</span><b>${fmt(sO(prio))}</b></div>`;
+  listPrio();
+}
+function listPrio(){
+  if (!prio.length) { $('list').innerHTML='<div class="empty">'+(isAdmin()?'Nenhum item de priorização ainda. Use <b>Importar planilha</b> com o arquivo de Convênios e UBS.':'Nenhum item de priorização disponível ainda.')+'</div>'; return; }
+  const q=$('q').value.trim().toLowerCase(), f=$('f').value;
+  const a=prioOrdered().filter(p=>{
+    const has=p.prioridade>0;
+    if (f==='ok' && !has) return false; if (f==='no' && has) return false;
+    return !q || [p.n,p.ob,p.b,p.m,p.o,p.i,p.st].join(' ').toLowerCase().includes(q);
+  });
+  const hint = '<p class="hint">Toque em um item para ver todos os dados e definir a ordem de prioridade (1 = mais prioritário).</p>';
+  if (!a.length) { $('list').innerHTML=hint+'<div class="empty">Nenhum item encontrado.</div>'; return; }
+  $('list').innerHTML = hint + a.map(p=>{
+    const has=p.prioridade>0;
+    return `<div class="row pr${has?' has':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="Prioridade ${has?p.prioridade:'não definida'}">
+      <div class="badge">${has?p.prioridade:'–'}</div>
+      <div class="c">
+        <div class="obj">${esc(p.ob)}</div>
+        <div class="meta"><div><b>${esc(p.b)}</b></div><div>${esc(p.o)}</div></div>
+        <div class="val">${fmtP(p.vp,p.vpTxt)}</div>
+      </div></div>`;
+  }).join('');
+}
+let dlgId=null;
+function openDialog(id){ dlgId=id; refreshDialog(); if(!$('dlg').open) $('dlg').showModal(); }
+function refreshDialog(){
+  const p=prio.find(x=>x.id===dlgId); if(!p){ $('dlg').close(); return; }
+  const r=ranked(), has=p.prioridade>0, max=has?r.length:r.length+1;
+  const when = p.prioridadeEm?.toDate ? p.prioridadeEm.toDate().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}) : '';
+  $('dlgTitle').textContent = has ? `Prioridade ${p.prioridade} de ${r.length}` : 'Sem prioridade definida';
+  const F=[['Nº da indicação',p.n],['Objeto',p.ob],['Beneficiário',p.b],['Município',p.m],['Origem',p.o],
+    ['Valor do pleito',fmtP(p.vp,p.vpTxt)],[p.voLabel||'Valor orçamentário 2026',fmtP(p.vo,p.voTxt)],['Instrumento',p.i],[p.stLabel||'Status',p.st]];
+  if (has && p.prioridadePor) F.push(['Última definição', p.prioridadePor+(when?' em '+when:'')]);
+  $('dlgFields').innerHTML = F.map(([l,v])=>`<div><dt>${esc(l)}</dt><dd>${esc(v||'—')}</dd></div>`).join('');
+  const sel=$('dlgPrio'), keep = sel.dataset.id===p.id && sel.dataset.max==max ? sel.value : null;
+  sel.innerHTML = Array.from({length:max},(_,k)=>`<option value="${k+1}">${k+1}${k===0?' – mais prioritário':''}${!has&&k+1===max&&max>1?' – próximo da fila':''}</option>`).join('');
+  sel.value = keep || String(has?p.prioridade:max); sel.dataset.id=p.id; sel.dataset.max=max;
+  $('dlgClear').disabled = !has;
+}
+$('dlgUp').addEventListener('click', ()=>{ const s=$('dlgPrio'); s.value=String(Math.max(1,+s.value-1)); });
+$('dlgDown').addEventListener('click', ()=>{ const s=$('dlgPrio'); s.value=String(Math.min(+s.dataset.max,+s.value+1)); });
+async function setPriority(id, k){
+  const order = ranked().map(p=>p.id).filter(x=>x!==id);
+  if (k) order.splice(Math.min(Math.max(k,1),order.length+1)-1, 0, id);
+  const b = writeBatch(db); let n=0;
+  order.forEach((pid,idx)=>{
+    const p=prio.find(x=>x.id===pid), novo=idx+1;
+    if (pid===id) { b.update(doc(db,'priorizacao',pid), { prioridade:novo, prioridadePor:user.email, prioridadeEm:serverTimestamp() }); n++; }
+    else if (p.prioridade!==novo) { b.update(doc(db,'priorizacao',pid), { prioridade:novo }); n++; }
+  });
+  if (!k) { b.update(doc(db,'priorizacao',id), { prioridade:deleteField(), prioridadePor:deleteField(), prioridadeEm:deleteField() }); n++; }
+  if (!n) return;
+  try { await b.commit(); return true; } catch(err){ toast('Não foi possível salvar: '+(err.code||err.message), 5000); return false; }
+}
+$('dlgSave').addEventListener('click', async ()=>{ const id=dlgId, k=+$('dlgPrio').value; $('dlg').close(); if (await setPriority(id,k)) toast('Prioridade '+k+' salva.'); });
+$('dlgClear').addEventListener('click', async ()=>{ const id=dlgId; $('dlg').close(); if (await setPriority(id,null)) toast('Prioridade removida.'); });
 
 /* ---------- export ---------- */
+function baixarCsv(L, nome){
+  const csv='\ufeff'+L.map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download=nome+'_'+new Date().toISOString().slice(0,10)+'.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),500);
+}
+const num = v => v==null ? '' : String(v).replace('.',',');
 $('btnCsv').addEventListener('click', ()=>{
+  if (cur===PRIO) {
+    const L=[['Prioridade','Nº da indicação','Objeto','Beneficiário','Município','Origem','Valor do pleito','Valor orçamentário 2026','Instrumento','Status','Definido por','Definido em']];
+    prioOrdered().forEach(p=>L.push([p.prioridade||'', p.n, p.ob, p.b, p.m, p.o, p.vp==null?(p.vpTxt||''):num(p.vp), p.vo==null?(p.voTxt||''):num(p.vo), p.i, p.st, p.prioridadePor||'', p.prioridadeEm?.toDate? p.prioridadeEm.toDate().toLocaleString('pt-BR'):'']));
+    baixarCsv(L,'Priorizacao'); return;
+  }
   const L=[['Guia','Aprovado','Aprovado por','Aprovado em','Instrumento','Origem','Município','Beneficiário','Objeto','Valor']];
   rows.forEach(r=>L.push([r.guia, r.aprovado?'SIM':'NÃO', r.aprovadoPor||'', r.aprovadoEm?.toDate? r.aprovadoEm.toDate().toLocaleString('pt-BR'):'', r.i,r.o,r.m,r.b,r.ob, r.v==null?'':String(r.v).replace('.',',')]));
   const csv='﻿'+L.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
@@ -239,32 +382,84 @@ function parseWorkbook(XLSX, wb){
   return { linhas:out, faltando };
 }
 $('btnImport').addEventListener('click', ()=>$('file').click());
+const norm = s => clean(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
+function parsePriorizacao(XLSX, wb){
+  for (const nome of wb.SheetNames){
+    const aoa = XLSX.utils.sheet_to_json(wb.Sheets[nome],{header:1,raw:true,defval:null});
+    const H = (aoa[0]||[]).map(norm);
+    if (!H.includes('VALOR DO PLEITO')) continue;
+    const col = t => H.findIndex(h=>h.startsWith(t));
+    const c = { n:col('NUMERO DA INDICACAO'), ob:col('OBJETO'), b:col('BENEFICIARIO'), m:col('MUNICIPIO'), o:col('ORIGEM'),
+                vp:col('VALOR DO PLEITO'), vo:col('VALOR ORCAMENTARIO'), i:col('INSTRUMENTO'), st:col('STATUS') };
+    const lbl = k => c[k]>=0 ? clean(aoa[0][c[k]]) : '';
+    const out=[], seen={};
+    aoa.slice(1).forEach((r,idx)=>{
+      const g = k => c[k]>=0 ? r[c[k]] : null;
+      const f = { n:clean(g('n')), ob:clean(g('ob')), b:clean(g('b')), m:clean(g('m')), o:clean(g('o')), i:clean(g('i')), st:clean(g('st')) };
+      if (!f.ob && !f.b && !f.n) return;
+      const base = /^\d+$/.test(f.n) ? 'P_'+f.n : 'P_'+hash([f.ob,f.b,f.m,f.o].join('|'));
+      seen[base]=(seen[base]||0)+1;
+      const id = seen[base]>1 ? base+'_'+seen[base] : base;
+      const vp=g('vp'), vo=g('vo');
+      out.push({ id, ordem:idx+2, ...f,
+        vp: typeof vp==='number'?vp:null, vpTxt: typeof vp==='number'?'':clean(vp),
+        vo: typeof vo==='number'?vo:null, voTxt: typeof vo==='number'?'':clean(vo),
+        voLabel: lbl('vo'), stLabel: lbl('st') });
+    });
+    return out;
+  }
+  return null;
+}
+async function commitOps(colName, ops){
+  for (let k=0;k<ops.length;k+=400){
+    const b = writeBatch(db);
+    ops.slice(k,k+400).forEach(([t,l])=>{
+      const ref = doc(db,colName,l.id);
+      if (t==='del') b.delete(ref);
+      else if (t==='upd') b.update(ref, l.data);
+      else { const {id,...data}=l; b.set(ref, data, {merge:true}); }
+    });
+    await b.commit();
+  }
+}
 $('file').addEventListener('change', async e=>{
   const file=e.target.files[0]; e.target.value=''; if(!file) return;
   try{
     const XLSX = await loadXLSX();
     const wb = XLSX.read(await file.arrayBuffer(), {type:'array'});
     const { linhas, faltando } = parseWorkbook(XLSX, wb);
-    if (faltando.length===GUIAS.length) { toast('Nenhuma das guias esperadas foi encontrada no arquivo.',5000); return; }
-    const novos = new Set(linhas.map(l=>l.id)), atuais = new Set(rows.map(r=>r.id));
-    const add = linhas.filter(l=>!atuais.has(l.id)).length;
-    const rem = rows.filter(r=>!novos.has(r.id));
-    const remAprov = rem.filter(r=>r.aprovado).length;
-    let txt = `Importar ${linhas.length} linhas?\n\n• ${add} novas\n• ${linhas.length-add} já existentes (aprovações mantidas)\n• ${rem.length} que não estão mais na planilha serão removidas`;
-    if (remAprov) txt += ` — ${remAprov} delas estavam aprovadas`;
-    if (faltando.length) txt += `\n\nGuias não encontradas no arquivo: ${faltando.join(', ')}`;
-    if (!confirm(txt)) return;
-    const ops = [...linhas.map(l=>['set',l]), ...rem.map(r=>['del',r])];
-    for (let k=0;k<ops.length;k+=400){
-      const b = writeBatch(db);
-      ops.slice(k,k+400).forEach(([t,l])=>{
-        const ref = doc(db,'linhas',l.id);
-        if (t==='del') b.delete(ref);
-        else { const {id,...data}=l; b.set(ref, data, {merge:true}); }
-      });
-      await b.commit();
+    const itensP = parsePriorizacao(XLSX, wb);
+    const temDespacho = faltando.length < GUIAS.length;
+    if (!temDespacho && !itensP) { toast('Arquivo não reconhecido: não encontrei as guias de despacho nem a coluna "VALOR DO PLEITO".',6000); return; }
+    let feito=[];
+
+    if (temDespacho) {
+      const novos = new Set(linhas.map(l=>l.id)), atuais = new Set(rows.map(r=>r.id));
+      const add = linhas.filter(l=>!atuais.has(l.id)).length;
+      const rem = rows.filter(r=>!novos.has(r.id));
+      const remAprov = rem.filter(r=>r.aprovado).length;
+      let txt = `DESPACHOS – importar ${linhas.length} linhas?\n\n• ${add} novas\n• ${linhas.length-add} já existentes (aprovações mantidas)\n• ${rem.length} que não estão mais na planilha serão removidas`;
+      if (remAprov) txt += ` — ${remAprov} delas estavam aprovadas`;
+      if (faltando.length) txt += `\n\nGuias não encontradas no arquivo: ${faltando.join(', ')}`;
+      if (confirm(txt)) { await commitOps('linhas', [...linhas.map(l=>['set',l]), ...rem.map(r=>['del',r])]); feito.push(linhas.length+' despachos'); }
     }
-    toast('Importação concluída: '+linhas.length+' linhas.');
+
+    if (itensP) {
+      const novos = new Set(itensP.map(l=>l.id)), atuais = new Set(prio.map(r=>r.id));
+      const add = itensP.filter(l=>!atuais.has(l.id)).length;
+      const rem = prio.filter(r=>!novos.has(r.id));
+      const remPri = rem.filter(r=>r.prioridade>0).length;
+      let txt = `PRIORIZAÇÃO – importar ${itensP.length} itens?\n\n• ${add} novos (entram sem prioridade)\n• ${itensP.length-add} já existentes (prioridades mantidas)\n• ${rem.length} que não estão mais na planilha serão removidos`;
+      if (remPri) txt += ` — ${remPri} deles tinham prioridade; a ordem dos demais será renumerada`;
+      if (confirm(txt)) {
+        const ops = [...itensP.map(l=>['set',l]), ...rem.map(r=>['del',r])];
+        // renumera para não deixar buracos (1..n) depois de remover itens priorizados
+        const remIds = new Set(rem.map(r=>r.id));
+        ranked().filter(p=>!remIds.has(p.id)).forEach((p,idx)=>{ if (p.prioridade!==idx+1) ops.push(['upd',{id:p.id,data:{prioridade:idx+1}}]); });
+        await commitOps('priorizacao', ops); feito.push(itensP.length+' itens de priorização');
+      }
+    }
+    if (feito.length) toast('Importação concluída: '+feito.join(' e ')+'.');
   } catch(err){ console.error(err); toast('Falha na importação: '+(err.code||err.message),6000); }
 });
 </script>
