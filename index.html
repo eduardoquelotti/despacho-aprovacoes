@@ -282,8 +282,7 @@ function renderPrio(){
   $('kpis').innerHTML =
     `<div class="kpi"><span>Itens priorizados</span><b>${r.length} de ${prio.length}</b></div>`+
     `<div class="kpi"><span>Valor do pleito – priorizados</span><b>${fmt(sP(r))}</b></div>`+
-    `<div class="kpi"><span>Valor do pleito – total</span><b>${fmt(sP(prio))}</b></div>`+
-    `<div class="kpi"><span>Valor orçamentário 2026 – total</span><b>${fmt(sO(prio))}</b></div>`;
+    `<div class="kpi"><span>Valor do pleito – total</span><b>${fmt(sP(prio))}</b></div>`;
   listPrio();
 }
 function listPrio(){
