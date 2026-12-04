@@ -169,6 +169,8 @@ let rows = [], cur = 0, unsub = null, user = null;
 let prio = [], unsubP = null;
 const PRIO = GUIAS.length;            // índice da aba "PRIORIZAÇÃO" (sempre a última)
 const PRIO_NOME = 'PRIORIZAÇÃO';
+const MOSTRAR_DESPACHOS = false;   // true = volta a exibir as guias de despacho
+cur = MOSTRAR_DESPACHOS ? 0 : PRIO;
 const isAdmin = () => user && ADMIN_EMAILS.map(e=>e.toLowerCase()).includes((user.email||'').toLowerCase());
 
 /* ---------- auth ---------- */
@@ -216,7 +218,7 @@ function render(){
     $('list').innerHTML = '<div class="empty">'+(isAdmin() ? 'Nenhum dado ainda. Use <b>Importar planilha</b> para carregar o Excel.' : 'Nenhum dado disponível ainda.')+'</div>';
     return;
   }
-  $('tabs').innerHTML = GUIAS.map((g,i)=>{ const a=byGuia(g); return `<button class="tab${i===cur?' on':''}" data-i="${i}">${esc(g)}<small>${sum(a,true).n}/${a.length}</small></button>`; }).join('')
+  $('tabs').innerHTML = (MOSTRAR_DESPACHOS ? GUIAS : []).map((g,i)=>{ const a=byGuia(g); return `<button class="tab${i===cur?' on':''}" data-i="${i}">${esc(g)}<small>${sum(a,true).n}/${a.length}</small></button>`; }).join('')
     + `<button class="tab prio${cur===PRIO?' on':''}" data-i="${PRIO}">${PRIO_NOME}<small>${ranked().length}/${prio.length}</small></button>`;
   setFilterLabels();
   if (cur===PRIO) { renderPrio(); return; }
@@ -313,7 +315,7 @@ function refreshDialog(){
   const when = p.prioridadeEm?.toDate ? p.prioridadeEm.toDate().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}) : '';
   $('dlgTitle').textContent = has ? `Prioridade ${p.prioridade} de ${r.length}` : 'Sem prioridade definida';
   const F=[['Nº da indicação',p.n],['Objeto',p.ob],['Beneficiário',p.b],['Município',p.m],['Origem',p.o],
-    ['Valor do pleito',fmtP(p.vp,p.vpTxt)],[p.voLabel||'Valor orçamentário 2026',fmtP(p.vo,p.voTxt)],['Instrumento',p.i],[p.stLabel||'Status',p.st]];
+    ['Valor do pleito',fmtP(p.vp,p.vpTxt)],['Instrumento',p.i],[p.stLabel||'Status',p.st]];
   if (has && p.prioridadePor) F.push(['Última definição', p.prioridadePor+(when?' em '+when:'')]);
   $('dlgFields').innerHTML = F.map(([l,v])=>`<div><dt>${esc(l)}</dt><dd>${esc(v||'—')}</dd></div>`).join('');
   const sel=$('dlgPrio'), keep = sel.dataset.id===p.id && sel.dataset.max==max ? sel.value : null;
